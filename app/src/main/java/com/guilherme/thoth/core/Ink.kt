@@ -145,6 +145,35 @@ object Ink {
 
     fun autoGain(darkestInk: Float) = max(1f, 0.85f / max(darkestInk, 0.05f))
 
+    // ---------------- stains ----------------
+
+    /**
+     * Whitens yellow/brown stains of old paper without touching ink.
+     * A stain is light and yellowish (green clearly above blue). Ink is not: black/grey ink is dark or neutral,
+     * blue ink has blue above green, red ink has green ≈ blue. So only the yellowish light pixels are pushed to white.
+     */
+    fun cleanStains(src: Img, strength: Float = 1f): Img {
+        if (src.isGray || strength <= 0f) return src
+        val n = src.n
+        val r = FloatArray(n); val g = FloatArray(n); val b = FloatArray(n)
+        for (i in 0 until n) {
+            val R = src.r[i]; val G = src.g[i]; val B = src.b[i]
+            val light = max(R, max(G, B))
+            val yellow = G - B
+            // keep: red ink (green ≈ blue), green highlighter (green above red), strong orange/yellow markers (very saturated)
+            val notRed = 1f - smooth(0.10f, 0.22f, (R - G) - yellow)
+            val notGreen = 1f - smooth(-0.01f, 0.05f, G - R)
+            val notMarker = 1f - smooth(0.26f, 0.40f, R - B) * smooth(0.78f, 0.90f, light) // marker = saturated AND bright; brown drops are darker
+            val s = smooth(0.025f, 0.10f, yellow) * smooth(0.42f, 0.70f, light) * notRed * notGreen * notMarker * strength
+            r[i] = R + (1f - R) * s; g[i] = G + (1f - G) * s; b[i] = B + (1f - B) * s
+        }
+        return Img(src.w, src.h, r, g, b)
+    }
+
+    private fun smooth(a: Float, b: Float, x: Float): Float {
+        val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3 - 2 * t)
+    }
+
     // ---------------- best channel ----------------
 
     /** Returns the chosen channel values and the index used (0 red, 1 green, 2 blue, 3 darkest). */

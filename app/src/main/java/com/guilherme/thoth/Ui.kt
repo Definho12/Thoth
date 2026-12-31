@@ -1,8 +1,8 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+
 package com.guilherme.thoth
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
@@ -15,112 +15,125 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.documentfile.provider.DocumentFile
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import com.guilherme.thoth.core.Analyze
-import com.guilherme.thoth.core.Channel
-import com.guilherme.thoth.core.Img
-import com.guilherme.thoth.core.Ink
-import com.guilherme.thoth.core.Method
-import com.guilherme.thoth.core.OLine
-import com.guilherme.thoth.core.Transcribe
-import com.guilherme.thoth.core.Settings
+import com.guilherme.thoth.core.Detect
+import com.guilherme.thoth.core.Order
+import com.guilherme.thoth.core.Quad
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+// ==================================================================== look
 
 object C {
     val bg = Color(0xFF121315)
     val surface = Color(0xFF1C1E21)
+    val raised = Color(0xFF26292D)
     val line = Color(0xFF2C2F34)
     val text = Color(0xFFE8E6E1)
     val dim = Color(0xFF9A9DA3)
     val accent = Color(0xFF86B7E8)
     val onAccent = Color(0xFF0B1A28)
-    val warn = Color(0xFFE8A08A)
+    val banner = Color(0xFF1B2A38)
+    val warn = Color(0xFFF0A28F)
+    val orange = Color(0xFFF0A86E)
 }
 
 @Composable
@@ -128,11 +141,81 @@ fun ThothTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = C.accent, onPrimary = C.onAccent, background = C.bg, surface = C.surface,
-            onBackground = C.text, onSurface = C.text, surfaceContainerHigh = C.surface,
+            onBackground = C.text, onSurface = C.text, surfaceContainerHigh = C.surface, surfaceContainerLow = C.surface,
         ),
         content = content,
     )
 }
+
+/** Small line icons (24×24 paths), so the app needs no icon library. */
+object Ic {
+    const val scan = "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"
+    const val gallery = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM21 17l-5-5-9 8"
+    const val close = "M6 6l12 12M18 6L6 18"
+    const val back = "M15 5l-7 7 7 7"
+    const val share = "M12 3v12M7 8l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"
+    const val trash = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"
+    const val more = "M12 4.5v.01M12 12v.01M12 19.5v.01"
+    const val plus = "M12 5v14M5 12h14"
+    const val crop = "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"
+    const val look = "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 4v16"
+    const val pdf = "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5"
+    const val rotate = "M20 12a8 8 0 1 1-3-6.3M20 4v5h-5"
+    const val full = "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"
+    const val auto = "M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"
+    const val order = "M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"
+    const val check = "M5 12l5 5 9-10"
+    const val left = "M15 5l-7 7 7 7"
+    const val right = "M9 5l7 7-7 7"
+}
+
+@Composable
+private fun icon(path: String): Painter {
+    val v = remember(path) {
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = PathParser().parsePathString(path).toNodes(),
+                stroke = androidx.compose.ui.graphics.SolidColor(Color.White), strokeLineWidth = 2f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round, strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ).build()
+    }
+    return rememberVectorPainter(v)
+}
+
+@Composable
+private fun Icon(path: String, tint: Color = C.text, size: Dp = 22.dp) {
+    androidx.compose.foundation.Image(icon(path), null, Modifier.size(size), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
+}
+
+@Composable
+private fun IconBtn(path: String, label: String, tint: Color = C.text, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(path, tint) }
+}
+
+@Composable
+private fun ToolBtn(path: String, label: String, modifier: Modifier, primary: Boolean = false, tint: Color = C.text, onClick: () -> Unit) {
+    Column(
+        modifier.height(62.dp).clip(RoundedCornerShape(14.dp)).background(if (primary) C.accent else C.surface).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(path, if (primary) C.onAccent else tint, 21.dp)
+        Spacer(Modifier.height(5.dp))
+        Text(label, color = if (primary) C.onAccent else tint, fontSize = 12.sp, fontWeight = if (primary) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun Toast(text: String?, modifier: Modifier = Modifier) {
+    if (text == null) return
+    Box(modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(C.raised).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(text, color = C.text, fontSize = 13.sp)
+    }
+}
+
+// ==================================================================== getting pictures in
 
 private fun Context.activity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -140,18 +223,27 @@ private fun Context.activity(): ComponentActivity? = when (this) {
     else -> null
 }
 
-/** Google's page scanner (finds the edges, straightens the page, many pages in a row). Gallery as fallback. */
+/** Ways to add pages. fromGallery = the photos need cutting out (the scanner already does it). */
+class Adders(val scan: () -> Unit, val photos: () -> Unit, val folder: () -> Unit)
+
 @Composable
-private fun rememberScanner(onPages: (List<Uri>) -> Unit, onMessage: (String) -> Unit): () -> Unit {
+private fun rememberAdders(onPages: (List<Uri>, fromGallery: Boolean) -> Unit, onMessage: (String) -> Unit): Adders {
     val ctx = LocalContext.current
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        if (uris.isNotEmpty()) onPages(uris)
+        if (uris.isNotEmpty()) onPages(uris, true)
+    }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) {
+            val files = DocumentFile.fromTreeUri(ctx, tree)?.listFiles().orEmpty()
+                .filter { it.isFile && it.type?.startsWith("image/") == true && it.name != null }
+                .sortedWith(compareBy(naturalOrder) { it.name!! })
+            if (files.isEmpty()) onMessage("Não achei fotos nessa pasta.") else onPages(files.map { it.uri }, true)
+        }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
-            val r = GmsDocumentScanningResult.fromActivityResultIntent(res.data)
-            val uris = r?.pages?.map { it.imageUri }.orEmpty()
-            if (uris.isNotEmpty()) onPages(uris)
+            val uris = GmsDocumentScanningResult.fromActivityResultIntent(res.data)?.pages?.map { it.imageUri }.orEmpty()
+            if (uris.isNotEmpty()) onPages(uris, false)
         }
     }
     val scanner = remember {
@@ -159,22 +251,69 @@ private fun rememberScanner(onPages: (List<Uri>) -> Unit, onMessage: (String) ->
             GmsDocumentScannerOptions.Builder()
                 .setGalleryImportAllowed(true)
                 .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                // basic mode: crop and straighten only, no "whitening" filter that erases faint ink
+                // basic mode: finds the sheet, cuts and squares it; no "whitening" filter that erases faint ink
                 .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
                 .build()
         )
     }
-    return {
-        val fallback = {
-            onMessage("O scanner do Google não abriu neste celular. Escolha as fotos da galeria.")
-            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
-        val act = ctx.activity()
-        if (act == null) fallback() else
-            scanner.getStartScanIntent(act)
+    val pickPhotos = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    return Adders(
+        scan = {
+            val act = ctx.activity()
+            if (act == null) pickPhotos() else scanner.getStartScanIntent(act)
                 .addOnSuccessListener { launcher.launch(IntentSenderRequest.Builder(it).build()) }
-                .addOnFailureListener { fallback() }
+                .addOnFailureListener { onMessage("A câmera de scanner não abriu. Escolha as fotos da galeria."); pickPhotos() }
+        },
+        photos = pickPhotos,
+        folder = { folder.launch(null) },
+    )
+}
+
+/** "foto 2" before "foto 10". */
+val naturalOrder: Comparator<String> = Comparator { a, b ->
+    val ra = Regex("\\d+|\\D+").findAll(a.lowercase()).map { it.value }.toList()
+    val rb = Regex("\\d+|\\D+").findAll(b.lowercase()).map { it.value }.toList()
+    for (i in 0 until minOf(ra.size, rb.size)) {
+        val x = ra[i]; val y = rb[i]
+        val c = if (x[0].isDigit() && y[0].isDigit()) x.toBigInteger().compareTo(y.toBigInteger()) else x.compareTo(y)
+        if (c != 0) return@Comparator c
     }
+    ra.size - rb.size
+}
+
+@Composable
+private fun AddSheet(adders: Adders, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = C.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetRow(Ic.scan, "Escanear com a câmera", "Acha a folha e tira a foto sozinho") { onDismiss(); adders.scan() }
+            SheetRow(Ic.gallery, "Escolher fotos da galeria", "O Thoth recorta cada folha") { onDismiss(); adders.photos() }
+            SheetRow(Ic.gallery, "Importar uma pasta inteira", "Em ordem de nome: foto 2 antes de foto 10") { onDismiss(); adders.folder() }
+        }
+    }
+}
+
+@Composable
+private fun SheetRow(path: String, title: String, sub: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(C.raised), contentAlignment = Alignment.Center) { Icon(path) }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(title, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(sub, color = C.dim, fontSize = 13.sp)
+        }
+    }
+}
+
+// ==================================================================== app
+
+private sealed interface Screen {
+    data object Home : Screen
+    data class Doc(val id: String) : Screen
+    data class View(val id: String, val index: Int) : Screen
+    data class Crop(val id: String, val index: Int) : Screen
 }
 
 @Composable
@@ -183,842 +322,698 @@ fun ThothApp() {
     val store = remember { Store(ctx) }
     val scope = rememberCoroutineScope()
     var scans by remember { mutableStateOf(store.all()) }
-    var open by remember { mutableStateOf<Scan?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var toast by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(toast) { if (toast != null) { delay(3200); toast = null } }
 
-    fun refresh() { scans = store.all() }
+    fun scanOf(id: String) = scans.firstOrNull { it.id == id }
+    fun update(s: Scan) {
+        scans = scans.map { if (it.id == s.id) s else it }
+        scope.launch(Dispatchers.IO) { store.save(s) }
+    }
 
-    val newScan = rememberScanner(
-        onPages = { uris ->
-            busy = true
-            scope.launch {
-                val s = withContext(Dispatchers.IO) { store.addPages(store.create(store.nextName()), uris) }
-                refresh(); busy = false; open = s
+    /** New photos into a document; gallery photos get their sheet found and cut out. */
+    fun addPages(target: Scan?, uris: List<Uri>, fromGallery: Boolean) {
+        busy = if (fromGallery) "Recortando as folhas…" else "Guardando as páginas…"
+        scope.launch {
+            val s = withContext(Dispatchers.IO) {
+                val base = target ?: store.create(store.nextName())
+                var pages = store.copyIn(base, uris)
+                if (fromGallery) pages = pages.map { p -> p.copy(crop = Photos.findPage(store, base, p)) }
+                base.copy(pages = base.pages + pages).also { store.save(it) }
             }
-        },
-        onMessage = { message = it },
-    )
-
-    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        if (tree != null) {
-            busy = true; message = null
-            scope.launch {
-                val s = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val (name, uris) = Ocr.imagesInFolder(ctx, tree)
-                        if (uris.isEmpty()) null else store.addPages(store.create(name), uris)
-                    }.getOrNull()
-                }
-                busy = false
-                if (s == null) message = "Não achei fotos nessa pasta." else { refresh(); open = s }
-            }
+            scans = store.all(); busy = null
+            screen = Screen.Doc(s.id)
+            if (fromGallery) toast = "Confira o recorte de cada página em Recortar"
         }
     }
 
     Box(Modifier.fillMaxSize().background(C.bg).systemBarsPadding()) {
-        val s = open
-        if (s == null) {
-            Home(
-                scans = scans, store = store, busy = busy, message = message,
-                onNew = { message = null; newScan() },
-                onFolder = { folder.launch(null) },
-                onOpen = { open = it },
-                onExample = {
+        when (val sc = screen) {
+            Screen.Home -> HomeScreen(
+                scans = scans, store = store,
+                onOpen = { screen = Screen.Doc(it.id) },
+                onAdd = { uris, g -> addPages(null, uris, g) },
+                onDelete = { ids ->
                     scope.launch {
-                        val e = withContext(Dispatchers.IO) { store.addExample(store.create("Exemplo")) }
-                        refresh(); open = e
+                        withContext(Dispatchers.IO) { store.delete(ids) }
+                        scans = store.all()
+                        toast = if (ids.size == 1) "Documento excluído" else "${ids.size} documentos excluídos"
                     }
                 },
+                onShare = { ids -> scope.launch { sharePdfs(ctx, store, scans.filter { it.id in ids }) { busy = it } ; busy = null } },
+                onMessage = { toast = it },
             )
-        } else {
-            BackHandler { open = null; refresh() }
-            ScanScreen(
-                initial = s, store = store,
-                onBack = { open = null; refresh() },
-                onDeleted = { store.delete(s); open = null; refresh() },
-            )
+            is Screen.Doc -> {
+                val s = scanOf(sc.id)
+                if (s == null) screen = Screen.Home else {
+                    BackHandler { screen = Screen.Home }
+                    DocScreen(
+                        scan = s, store = store, onUpdate = ::update,
+                        onBack = { screen = Screen.Home },
+                        onOpenPage = { screen = Screen.View(s.id, it) },
+                        onCrop = { screen = Screen.Crop(s.id, it) },
+                        onAdd = { uris, g -> addPages(s, uris, g) },
+                        onDeleteDoc = {
+                            scope.launch { withContext(Dispatchers.IO) { store.delete(listOf(s.id)) }; scans = store.all(); screen = Screen.Home; toast = "Documento excluído" }
+                        },
+                        onMessage = { toast = it },
+                    )
+                }
+            }
+            is Screen.View -> {
+                val s = scanOf(sc.id)
+                if (s == null || s.pages.isEmpty()) screen = if (s == null) Screen.Home else Screen.Doc(s.id) else {
+                    BackHandler { screen = Screen.Doc(s.id) }
+                    ViewScreen(
+                        scan = s, store = store, start = sc.index.coerceIn(0, s.pages.size - 1), onUpdate = ::update,
+                        onBack = { screen = Screen.Doc(s.id) },
+                        onCrop = { screen = Screen.Crop(s.id, it) },
+                    )
+                }
+            }
+            is Screen.Crop -> {
+                val s = scanOf(sc.id)
+                if (s == null || s.pages.isEmpty()) screen = if (s == null) Screen.Home else Screen.Doc(s.id) else {
+                    BackHandler { screen = Screen.Doc(s.id) }
+                    CropScreen(
+                        scan = s, store = store, index = sc.index.coerceIn(0, s.pages.size - 1), onUpdate = ::update,
+                        onIndex = { screen = Screen.Crop(s.id, it) },
+                        onDone = { screen = Screen.Doc(s.id) },
+                    )
+                }
+            }
         }
+        busy?.let {
+            Box(Modifier.fillMaxSize().background(Color(0xAA000000)).clickable(enabled = true) {}, contentAlignment = Alignment.Center) {
+                Column(Modifier.clip(RoundedCornerShape(16.dp)).background(C.raised).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = C.accent, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Text(it, color = C.text, fontSize = 14.sp)
+                }
+            }
+        }
+        Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp))
     }
 }
 
-// ---------------------------------------------------------------- home
+private suspend fun sharePdfs(ctx: Context, store: Store, docs: List<Scan>, status: (String) -> Unit) {
+    try {
+        val uris = withContext(Dispatchers.Default) {
+            docs.mapIndexed { i, s ->
+                Photos.exportPdf(ctx, store, s, s.look, Photos.Size.NORMAL) { n -> status("PDF ${i + 1} de ${docs.size} · página $n de ${s.pages.size}") }
+            }
+        }
+        val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uris[0])
+        else Intent(Intent.ACTION_SEND_MULTIPLE).setType("application/pdf").putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        ctx.startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Enviar PDF"))
+    } catch (e: Throwable) {
+        status("Não consegui gerar o PDF"); delay(1500)
+    }
+}
+
+// ==================================================================== thumbnails
 
 @Composable
-private fun Home(
-    scans: List<Scan>, store: Store, busy: Boolean, message: String?,
-    onNew: () -> Unit, onFolder: () -> Unit, onOpen: (Scan) -> Unit, onExample: () -> Unit,
+private fun PageImage(store: Store, scan: Scan, p: Page, side: Int, modifier: Modifier, scale: ContentScale = ContentScale.Fit, look: Look = scan.look) {
+    val bmp by produceState<Bitmap?>(null, scan.id, p.key, scan.flatten, look, side) {
+        value = withContext(Dispatchers.Default) { runCatching { Photos.shown(store, scan, p, side, look) }.getOrNull() }
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = scale)
+        else CircularProgressIndicator(color = C.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+    }
+}
+
+// ==================================================================== home
+
+@Composable
+private fun HomeScreen(
+    scans: List<Scan>, store: Store, onOpen: (Scan) -> Unit, onAdd: (List<Uri>, Boolean) -> Unit,
+    onDelete: (Set<String>) -> Unit, onShare: (Set<String>) -> Unit, onMessage: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(28.dp))
-        Text("Thoth", color = C.text, fontSize = 34.sp, fontFamily = FontFamily.Serif)
-        Text("Matrículas digitalizadas", color = C.dim, fontSize = 14.sp)
-        Spacer(Modifier.height(22.dp))
-        if (busy) Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = C.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+    val adders = rememberAdders(onAdd, onMessage)
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var adding by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    val selecting = selected.isNotEmpty()
+    if (selecting) BackHandler { selected = emptySet() }
+
+    Column(Modifier.fillMaxSize()) {
+        if (selecting) {
+            Row(Modifier.fillMaxWidth().background(C.surface).padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBtn(Ic.close, "Cancelar seleção") { selected = emptySet() }
+                Text(if (selected.size == 1) "1 selecionado" else "${selected.size} selecionados", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                IconBtn(Ic.share, "Compartilhar PDF") { onShare(selected); selected = emptySet() }
+                IconBtn(Ic.trash, "Excluir", tint = C.warn) { confirm = true }
+            }
         } else {
-            BigButton("Nova matrícula", primary = true, onClick = onNew)
-            Spacer(Modifier.height(10.dp))
-            BigButton("Importar pasta de fotos", onClick = onFolder)
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp)) {
+                Text("Documentos", color = C.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                if (scans.isNotEmpty()) Text("Segure um documento para selecionar", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+            }
         }
-        if (message != null) Text(message, color = C.warn, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
-        Spacer(Modifier.height(18.dp))
         if (scans.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "Toque em \"Nova matrícula\" e fotografe as páginas.\nNo fim, gere um PDF com todas.",
-                    color = C.dim, fontSize = 14.sp, textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(14.dp))
-                Text("Testar com uma página de exemplo", color = C.accent, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onExample).padding(8.dp))
+            Column(Modifier.weight(1f).fillMaxWidth().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Nenhum documento ainda", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text("Toque em Escanear e fotografe as páginas. No fim, gere um PDF.", color = C.dim, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(scans, key = { it.id }) { s -> ScanRow(s, store) { onOpen(s) } }
-            }
-        }
-        Text(
-            "Tudo é feito no celular, sem conta. As fotos da galeria nunca são alteradas.",
-            color = C.dim, fontSize = 11.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        )
-    }
-}
-
-@Composable
-private fun ScanRow(s: Scan, store: Store, onClick: () -> Unit) {
-    val first = s.pages.firstOrNull()
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.surface).clickable(onClick = onClick).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)).background(C.bg), contentAlignment = Alignment.Center) {
-            if (first != null) Thumb(store, s, first, Modifier.fillMaxSize())
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(s.name, color = C.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val n = s.pages.size
-            Text(
-                (if (n == 1) "1 página" else "$n páginas") + " · " + SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(s.created)),
-                color = C.dim, fontSize = 13.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Thumb(store: Store, s: Scan, p: Page, modifier: Modifier) {
-    val bmp by produceState<Bitmap?>(null, s.id, p.file, p.rotation) {
-        value = withContext(Dispatchers.IO) { runCatching { Photos.load(store.pageFile(s, p), p.rotation, Photos.THUMB) }.getOrNull() }
-    }
-    bmp?.let { Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop) }
-}
-
-// ---------------------------------------------------------------- one matrícula
-
-@Composable
-private fun ScanScreen(initial: Scan, store: Store, onBack: () -> Unit, onDeleted: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var scan by remember { mutableStateOf(initial) }
-    var cur by remember { mutableIntStateOf(0) }
-    val perMethod = remember {
-        mutableStateMapOf<Method, Settings>().apply {
-            Method.entries.forEach { put(it, Settings.defaultFor(it)) }; put(initial.method, initial.settings)
-        }
-    }
-    var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var previewImg by remember { mutableStateOf<Img?>(null) }
-    var shown by remember { mutableStateOf<Bitmap?>(null) }
-    var channelUsed by remember { mutableStateOf<Int?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var holdOriginal by remember { mutableStateOf(false) }
-    var grid by remember { mutableStateOf(false) }
-    var toast by remember { mutableStateOf<String?>(null) }
-    var exporting by remember { mutableStateOf<Int?>(null) }
-    var pdfReady by remember { mutableStateOf<Uri?>(null) }
-    var renaming by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-
-    fun update(s: Scan) { scan = s }
-    // save a moment after the last change (sliders move many times per second)
-    LaunchedEffect(Unit) {
-        snapshotFlow { scan }.collectLatest { delay(400); withContext(Dispatchers.IO) { store.save(it) } }
-    }
-    LaunchedEffect(toast) { if (toast != null) { delay(3000); toast = null } }
-
-    val addPages = rememberScanner(
-        onPages = { uris ->
-            scope.launch {
-                val before = scan.pages.size
-                val s = withContext(Dispatchers.IO) { store.save(scan); store.addPages(scan, uris) }
-                update(s); cur = before.coerceAtMost(s.pages.size - 1)
-                toast = if (uris.size == 1) "1 página adicionada" else "${uris.size} páginas adicionadas"
-            }
-        },
-        onMessage = { toast = it },
-    )
-
-    val page = scan.pages.getOrNull(cur)
-    // load the current page
-    var bendNote by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(page?.file, page?.rotation, scan.flatten) {
-        scale = 1f; offset = Offset.Zero; bendNote = null
-        if (page == null) { preview = null; previewImg = null; shown = null; return@LaunchedEffect }
-        val b = withContext(Dispatchers.IO) { runCatching { Photos.load(store.pageFile(scan, page), page.rotation, Photos.PREVIEW) }.getOrNull() }
-        preview = b
-        if (b == null) { previewImg = null; return@LaunchedEffect }
-        val use = if (!scan.flatten) b else withContext(Dispatchers.Default) {
-            val info = Photos.bendInfo(store, scan, page)
-            bendNote = if (info.model != null) "Página desentortada" else when {
-                info.why.startsWith("a página já") -> "Já estava reta"
-                else -> "Não desentortei: ${info.why}"
-            }
-            info.model?.let { Photos.straighten(b, it) } ?: b
-        }
-        previewImg = withContext(Dispatchers.Default) { Photos.toImg(use) }; shown = null
-    }
-    // live processing
-    LaunchedEffect(Unit) {
-        snapshotFlow { Triple(previewImg, scan.method, scan.settings) }.collectLatest { (img, m, st) ->
-            if (img == null) return@collectLatest
-            delay(40); busy = true
-            val r = withContext(Dispatchers.Default) { val res = Ink.process(img, m, st); Photos.toBitmap(res.img) to res.channelUsed }
-            shown = r.first; channelUsed = r.second; busy = false
-        }
-    }
-
-    fun setMethod(m: Method) { perMethod[scan.method] = scan.settings; update(scan.copy(method = m, settings = perMethod[m]!!)) }
-    fun updSettings(f: (Settings) -> Settings) { update(scan.copy(settings = f(scan.settings))) }
-
-    fun move(d: Int) {
-        val j = cur + d
-        if (page == null || j !in scan.pages.indices) return
-        val l = scan.pages.toMutableList(); l[cur] = l[j]; l[j] = page
-        update(scan.copy(pages = l)); cur = j
-    }
-    fun rotate() {
-        if (page == null) return
-        val l = scan.pages.toMutableList(); l[cur] = page.copy(rotation = (page.rotation + 90) % 360)
-        update(scan.copy(pages = l))
-    }
-    fun exportPdf() {
-        if (exporting != null || scan.pages.isEmpty()) return
-        exporting = 0
-        scope.launch {
-            try {
-                val s = scan
-                withContext(Dispatchers.IO) { store.save(s) }
-                pdfReady = withContext(Dispatchers.Default) {
-                    Photos.exportPdf(ctx, store, s) { n -> scope.launch { exporting = n } }
-                }
-            } catch (e: Throwable) {
-                toast = "Não consegui gerar o PDF: ${e.message ?: e.javaClass.simpleName}"
-            }
-            exporting = null
-        }
-    }
-
-    var showText by remember { mutableStateOf(false) }
-    if (showText) {
-        BackHandler { showText = false }
-        TextScreen(scan, store, onBack = { showText = false })
-        return
-    }
-
-    if (grid && previewImg != null) {
-        BackHandler { grid = false }
-        Grid(previewImg!!, perMethod.toMap() + (scan.method to scan.settings), onPick = { setMethod(it); grid = false }, onBack = { grid = false })
-        return
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        // top bar
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("‹", onClick = onBack)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                scan.name, color = C.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clickable { renaming = true }.padding(vertical = 6.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            if (scan.pages.isNotEmpty()) Pill("Texto", onClick = { store.save(scan); showText = true })
-            Spacer(Modifier.width(8.dp))
-            val e = exporting
-            Pill(
-                if (e != null) "PDF $e/${scan.pages.size}…" else "PDF",
-                selected = true, onClick = { exportPdf() },
-            )
-        }
-
-        // the page
-        Box(
-            Modifier.fillMaxWidth().weight(1f).clipToBounds()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 8f)
-                        offset = if (scale == 1f) Offset.Zero else offset + pan
-                    }
-                }
-                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { scale = 1f; offset = Offset.Zero }) },
-            contentAlignment = Alignment.Center,
-        ) {
-            val bmp = if (holdOriginal) preview else (shown ?: preview)
-            if (bmp != null) Image(
-                bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
-            ) else if (scan.pages.isEmpty()) Text("Nenhuma página. Toque em + para adicionar.", color = C.dim, fontSize = 14.sp)
-            if (busy || (bmp == null && page != null)) CircularProgressIndicator(
-                color = C.accent, strokeWidth = 2.dp, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp),
-            )
-            if (page != null) Box(
-                Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(50))
-                    .background(if (holdOriginal) C.accent else Color(0xCC1C1E21))
-                    .pointerInput(Unit) { detectTapGestures(onPress = { holdOriginal = true; tryAwaitRelease(); holdOriginal = false }) }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) { Text("Segure: original", color = if (holdOriginal) C.onAccent else C.text, fontSize = 13.sp) }
-            val bn = bendNote
-            if (bn != null && page != null && !holdOriginal) Box(
-                Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(50))
-                    .background(Color(0xCC1C1E21)).padding(horizontal = 12.dp, vertical = 7.dp),
-            ) { Text(bn, color = C.dim, fontSize = 12.sp) }
-            val t = toast
-            if (t != null) Box(
-                Modifier.align(Alignment.TopCenter).padding(10.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xEE1C1E21)).padding(horizontal = 14.dp, vertical = 9.dp),
-            ) { Text(t, color = C.text, fontSize = 13.sp) }
-        }
-
-        // pages strip
-        LazyRow(
-            Modifier.fillMaxWidth().height(78.dp).padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-        ) {
-            itemsIndexed(scan.pages, key = { _, p -> p.file }) { i, p ->
-                Box(
-                    Modifier.fillMaxHeight().aspectRatio(0.75f).clip(RoundedCornerShape(6.dp)).background(C.surface)
-                        .border(if (i == cur) 2.dp else 1.dp, if (i == cur) C.accent else C.line, RoundedCornerShape(6.dp))
-                        .clickable { cur = i },
-                ) {
-                    Thumb(store, scan, p, Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(4.dp)))
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(RoundedCornerShape(50))
-                            .background(if (i == cur) C.accent else Color(0xCC121315)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    ) { Text("${i + 1}", color = if (i == cur) C.onAccent else C.text, fontSize = 11.sp) }
-                }
-            }
-            item {
-                Box(
-                    Modifier.fillMaxHeight().aspectRatio(0.75f).clip(RoundedCornerShape(6.dp))
-                        .border(1.dp, C.line, RoundedCornerShape(6.dp)).clickable { addPages() },
-                    contentAlignment = Alignment.Center,
-                ) { Text("+", color = C.accent, fontSize = 26.sp) }
-            }
-        }
-
-        // page actions
-        if (page != null) Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Pill("‹ Mover", onClick = { move(-1) })
-            Pill("Mover ›", onClick = { move(1) })
-            Pill(if (scan.flatten) "Desentortar: sim" else "Desentortar: não", selected = scan.flatten, onClick = { update(scan.copy(flatten = !scan.flatten)) })
-            Pill("Girar", onClick = { rotate() })
-            Pill("Remover", onClick = { confirmRemove = true })
-            Pill("Lado a lado", onClick = { grid = true })
-        }
-
-        // look of the pages (applies to all pages of this matrícula)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) { Method.entries.forEach { m -> Pill(m.label, selected = m == scan.method, onClick = { setMethod(m) }) } }
-
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp).padding(bottom = 10.dp),
-        ) {
-            val s = scan.settings
-            Text(scan.method.about + " Vale para todas as páginas.", color = C.dim, fontSize = 12.sp)
-            Spacer(Modifier.height(4.dp))
-            when (scan.method) {
-                Method.ORIGINAL -> {}
-                Method.FUNDO -> {
-                    Knob("Recuperar tinta", s.ink, 0f..1f, auto = true) { v -> updSettings { it.copy(ink = v) } }
-                    Knob("Limpar papel", s.clean, 0f..0.15f) { v -> updSettings { it.copy(clean = v) } }
-                    Knob("Tamanho da sombra", s.bgSize, 0f..1f) { v -> updSettings { it.copy(bgSize = v) } }
-                    Toggle("Manter cores", s.color) { v -> updSettings { it.copy(color = v) } }
-                }
-                Method.COMBINADO -> {
-                    Knob("Recuperar tinta", s.ink, 0f..1f, auto = true) { v -> updSettings { it.copy(ink = v) } }
-                    Knob("Limpar papel", s.clean, 0f..0.15f) { v -> updSettings { it.copy(clean = v) } }
-                    Knob("Contraste local", s.clip, 1f..6f) { v -> updSettings { it.copy(clip = v) } }
-                    Channels(s.channel, channelUsed) { v -> updSettings { it.copy(channel = v) } }
-                }
-                Method.CLAHE -> Knob("Força", s.clip, 1f..6f) { v -> updSettings { it.copy(clip = v) } }
-                Method.CANAL -> {
-                    Channels(s.channel, channelUsed) { v -> updSettings { it.copy(channel = v) } }
-                    Knob("Recuperar tinta", s.ink, 0f..1f, auto = true) { v -> updSettings { it.copy(ink = v) } }
-                    Knob("Limpar papel", s.clean, 0f..0.15f) { v -> updSettings { it.copy(clean = v) } }
-                }
-                Method.DSTRETCH -> {
-                    Knob("Intensidade", s.stretch, 0.3f..2f) { v -> updSettings { it.copy(stretch = v) } }
-                    Toggle("Tirar a sombra antes", s.shadowFirst) { v -> updSettings { it.copy(shadowFirst = v) } }
-                }
-            }
-            if (scan.method != Method.ORIGINAL) Text(
-                "Voltar ao padrão", color = C.accent, fontSize = 13.sp,
-                modifier = Modifier.padding(top = 6.dp).clickable { updSettings { Settings.defaultFor(scan.method) } },
-            )
-        }
-    }
-
-    if (renaming) RenameDialog(scan.name, onDone = { n -> if (n.isNotBlank()) update(scan.copy(name = n.trim())); renaming = false }, onDelete = onDeleted)
-    if (confirmRemove) AlertDialog(
-        onDismissRequest = { confirmRemove = false },
-        title = { Text("Remover a página ${cur + 1}?") },
-        text = { Text("Ela sai só desta matrícula no Thoth. Fotos da galeria e PDFs já gerados não são apagados.") },
-        confirmButton = {
-            TextButton(onClick = {
-                confirmRemove = false
-                scope.launch {
-                    val s = withContext(Dispatchers.IO) { store.save(scan); store.removePage(scan, cur) }
-                    update(s); cur = cur.coerceAtMost(s.pages.size - 1).coerceAtLeast(0)
-                }
-            }) { Text("Remover", color = C.warn) }
-        },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancelar", color = C.text) } },
-        containerColor = C.surface,
-    )
-    pdfReady?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { pdfReady = null },
-            title = { Text("PDF pronto") },
-            text = { Text("Salvo em Downloads/Thoth, com ${scan.pages.size} " + (if (scan.pages.size == 1) "página." else "páginas.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pdfReady = null
-                    try {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    } catch (e: ActivityNotFoundException) { toast = "Nenhum app para abrir PDF. Ele está em Downloads/Thoth." }
-                }) { Text("Abrir", color = C.accent) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    pdfReady = null
-                    val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    ctx.startActivity(Intent.createChooser(send, "Enviar PDF"))
-                }) { Text("Compartilhar", color = C.accent) }
-            },
-            containerColor = C.surface,
-        )
-    }
-}
-
-@Composable
-private fun TextScreen(scan: Scan, store: Store, onBack: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var pages by remember { mutableStateOf<List<List<OLine>>?>(null) }
-    var progress by remember { mutableIntStateOf(0) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var minConf by remember { mutableFloatStateOf(0.6f) }
-    var round by remember { mutableIntStateOf(0) }
-    var toast by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(toast) { if (toast != null) { delay(3000); toast = null } }
-    LaunchedEffect(round) {
-        pages = null; error = null
-        try {
-            val res = mutableListOf<List<OLine>>()
-            for ((i, p) in scan.pages.withIndex()) {
-                progress = i + 1
-                res += withContext(Dispatchers.Default) { Ocr.readPage(store, scan, p) }
-            }
-            pages = res
-        } catch (e: Throwable) {
-            error = "Não consegui ler as páginas: ${e.message ?: e.javaClass.simpleName}"
-        }
-    }
-    val tokens = pages?.let { Transcribe.documentTokens(scan.name, it, minConf) }
-    val text = tokens?.joinToString("") { it.text }
-    var colors by remember { mutableStateOf(true) }
-    var analyzing by remember { mutableStateOf(false) }
-    var exportOpen by remember { mutableStateOf(false) }
-    var exported by remember { mutableStateOf<Pair<Uri, String>?>(null) }
-    fun export(docx: Boolean) {
-        exportOpen = false
-        val toks = tokens ?: return
-        val plain = text ?: return
-        scope.launch {
-            try {
-                exported = withContext(Dispatchers.IO) {
-                    if (docx) Photos.exportDocx(ctx, scan.name, toks, minConf) to Photos.DOCX
-                    else Photos.exportText(ctx, scan.name, plain) to "text/plain"
-                }
-            } catch (e: Throwable) { toast = "Não consegui salvar: ${e.message}" }
-        }
-    }
-    if (exportOpen) AlertDialog(
-        onDismissRequest = { exportOpen = false },
-        title = { Text("Exportar o texto") },
-        text = {
-            Column {
-                Text("Word com cores (.docx)", color = C.accent, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable { export(true) }.padding(vertical = 8.dp))
-                Text("Abre no computador (Word, LibreOffice, Google Docs) com as mesmas cores da tela. Dá para corrigir lá.", color = C.dim, fontSize = 13.sp)
-                Spacer(Modifier.height(14.dp))
-                Text("Texto simples (.txt)", color = C.accent, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable { export(false) }.padding(vertical = 8.dp))
-                Text("Só o texto, sem cores.", color = C.dim, fontSize = 13.sp)
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = { exportOpen = false }) { Text("Cancelar", color = C.text) } },
-        containerColor = C.surface,
-    )
-    exported?.let { (uri, mime) ->
-        AlertDialog(
-            onDismissRequest = { exported = null },
-            title = { Text("Salvo em Downloads/Thoth") },
-            text = { Text("Para levar ao computador, compartilhe (WhatsApp, e-mail, Google Drive) ou copie pela pasta Downloads/Thoth com o cabo USB.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    exported = null
-                    val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    ctx.startActivity(Intent.createChooser(send, "Enviar arquivo"))
-                }) { Text("Compartilhar", color = C.accent) }
-            },
-            dismissButton = { TextButton(onClick = { exported = null }) { Text("Ok", color = C.text) } },
-            containerColor = C.surface,
-        )
-    }
-    if (analyzing && text != null) {
-        BackHandler { analyzing = false }
-        AnalysisScreen(scan.name, text, onBack = { analyzing = false })
-        return
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("‹", onClick = onBack)
-            Spacer(Modifier.width(10.dp))
-            Text("Texto", color = C.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-            if (text != null) {
-                Pill("Copiar", onClick = {
-                    ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(scan.name, text))
-                    toast = "Texto copiado"
-                })
-                Spacer(Modifier.width(8.dp))
-                Pill("Exportar", selected = true, onClick = { exportOpen = true })
-            }
-        }
-        val t = toast
-        if (t != null) Text(t, color = C.accent, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
-        if (text == null) {
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                val err = error
-                if (err != null) {
-                    Text(err, color = C.warn, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
-                    Pill("Tentar de novo", onClick = { round++ })
-                } else {
-                    CircularProgressIndicator(color = C.accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.height(12.dp))
-                    Text("Lendo página $progress de ${scan.pages.size}…", color = C.dim, fontSize = 14.sp)
-                }
-            }
-        } else {
-            val toks = tokens!!
-            val shown = remember(toks, colors) {
-                buildAnnotatedString {
-                    for (t in toks) {
-                        val lv = if (colors) Transcribe.level(t, minConf) else null
-                        if (lv == null || lv == 3) append(t.text)
-                        else withStyle(SpanStyle(color = SURE[lv], background = SURE_BG[lv])) { append(t.text) }
-                    }
-                }
-            }
-            val words = toks.filter { it.conf != null }
-            val count = words.count { it.text == Transcribe.ILEGIVEL }
-            val letters = words.sumOf { it.text.length }.coerceAtLeast(1)
-            val surePct = words.filter { Transcribe.level(it, minConf) == 3 }.sumOf { it.text.length } * 100 / letters
-            // legend
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Legend(C.text, "Certeza (90%+)")
-                Legend(SURE[2], "Quase certo")
-                Legend(SURE[1], "Dúvida")
-                Legend(SURE[0], "Ilegível")
-                Text(if (colors) "Tirar cores" else "Mostrar cores", color = C.accent, fontSize = 12.sp, modifier = Modifier.clickable { colors = !colors })
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(10.dp)).background(C.surface)) {
-                SelectionContainer(Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(12.dp)) {
-                    Text(shown, color = C.text, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
-                }
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ilegível abaixo de", color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text("${(minConf * 100).toInt()}% de certeza", color = C.dim, fontSize = 13.sp)
-                }
-                Slider(
-                    value = minConf, onValueChange = { minConf = it }, valueRange = 0.2f..0.95f,
-                    colors = SliderDefaults.colors(thumbColor = C.accent, activeTrackColor = C.accent, inactiveTrackColor = C.line),
-                    modifier = Modifier.height(34.dp),
-                )
-                Text(
-                    "$surePct% do texto com certeza alta. " +
-                        (if (count == 0) "Nenhum trecho ilegível." else if (count == 1) "1 trecho ilegível." else "$count trechos ilegíveis.") +
-                        " Nada é corrigido: erros do original ficam como estão. A leitura pode confundir letras parecidas, então confira com a foto.",
-                    color = C.dim, fontSize = 12.sp,
-                )
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Compartilhar", onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, scan.name)
-                        ctx.startActivity(Intent.createChooser(send, "Enviar texto"))
-                    })
-                    Pill("Analisar", selected = true, onClick = { analyzing = true })
-                    Pill("Ler de novo", onClick = {
-                        store.dir(scan.id).listFiles()?.filter { it.name.startsWith("ocr_") }?.forEach { it.delete() }
-                        round++
-                    })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AnalysisScreen(name: String, text: String, onBack: () -> Unit) {
-    val ctx = LocalContext.current
-    val r = remember(text) { Analyze.analyze(text) }
-    var copied by remember { mutableStateOf(false) }
-    val summary = remember(r) {
-        buildString {
-            append(name).append(" — análise automática\n\n")
-            append("Proprietário(s) atual(is):\n")
-            r.holders.sortedByDescending { it.first.amount }.forEach { (h, share) ->
-                append("• ").append(h.names.joinToString(" e ")).append(": ")
-                append(if (r.remainingM2 != null) Analyze.fmtArea(h.amount) + " (" + Analyze.pct(share) + ")" else Analyze.pct(share)).append('\n')
-            }
-            r.totalM2?.let { append("\nÁrea na abertura: ").append(Analyze.fmtArea(it)).append('\n') }
-            if (r.leftM2 > 0) append("Saiu da matrícula: ").append(Analyze.fmtArea(r.leftM2)).append('\n')
-            r.remainingM2?.let { append("Área restante na matrícula: ").append(Analyze.fmtArea(it)).append('\n') }
-            if (r.liens.isNotEmpty()) append("\nÔnus: ").append(r.liens.joinToString("; ")).append('\n')
-            append("\nPasso a passo:\n")
-            r.acts.forEach { a -> append("${a.label}${a.date?.let { " ($it)" } ?: ""}: ${a.summary}\n") }
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("‹", onClick = onBack)
-            Spacer(Modifier.width(10.dp))
-            Text("Análise", color = C.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-            Pill(if (copied) "Copiado" else "Copiar resumo", onClick = {
-                ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(name, summary)); copied = true
-            })
-        }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 20.dp)) {
-            Card("Proprietário atual") {
-                if (r.holders.isEmpty()) Text("Não consegui descobrir.", color = C.warn, fontSize = 14.sp)
-                r.holders.sortedByDescending { it.first.amount }.forEach { (h, share) ->
-                    Column(Modifier.padding(vertical = 5.dp)) {
-                        Text(h.names.joinToString(" e "), color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                items(scans, key = { it.id }) { s ->
+                    val on = s.id in selected
+                    Column(
+                        Modifier.combinedClickable(
+                            onClick = { if (selecting) selected = if (on) selected - s.id else selected + s.id else onOpen(s) },
+                            onLongClick = { selected = selected + s.id },
+                        ),
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)).background(C.surface)
+                                .border(2.dp, if (on) C.accent else Color.Transparent, RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val first = s.pages.firstOrNull()
+                            if (first != null) PageImage(store, s, first, Photos.THUMB, Modifier.padding(10.dp).fillMaxSize().clip(RoundedCornerShape(4.dp)))
+                            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(C.bg).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                                Text("${s.pages.size}", color = C.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            if (on) Box(Modifier.align(Alignment.TopStart).padding(8.dp).size(24.dp).clip(CircleShape).background(C.accent), contentAlignment = Alignment.Center) {
+                                Icon(Ic.check, C.onAccent, 14.dp)
+                            }
+                        }
+                        Text(s.name, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
                         Text(
-                            (if (r.remainingM2 != null) Analyze.fmtArea(h.amount) + " · " else "") + Analyze.pct(share) + " do que restou" +
-                                " · desde " + h.since + (if (h === r.latest) " · último a adquirir" else ""),
-                            color = if (h === r.latest) C.accent else C.dim, fontSize = 13.sp,
+                            SimpleDateFormat("dd/MM", Locale("pt", "BR")).format(Date(s.created)) + " · " + (if (s.pages.size == 1) "1 pág" else "${s.pages.size} págs"),
+                            color = C.dim, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp),
                         )
                     }
                 }
             }
-            Card("Área") {
-                AreaRow("Na abertura da matrícula", r.totalM2?.let { Analyze.fmtArea(it) } ?: "não encontrada")
-                AreaRow("Saiu da matrícula", if (r.leftM2 > 0) Analyze.fmtArea(r.leftM2) else "nada")
-                AreaRow("Ainda na matrícula", r.remainingM2?.let { Analyze.fmtArea(it) } ?: "—", strong = true)
+        }
+        if (!selecting) Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(16.dp)).background(C.accent).clickable { adders.scan() },
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Ic.scan, C.onAccent)
+                Spacer(Modifier.width(10.dp))
+                Text("Escanear", color = C.onAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            if (r.liens.isNotEmpty()) Card("Ônus ativos") { r.liens.forEach { Text("• $it", color = C.text, fontSize = 14.sp) } }
-            if (r.warnings.isNotEmpty()) Card("Atenção") { r.warnings.forEach { Text("• $it", color = C.warn, fontSize = 13.sp) } }
-            Card("Passo a passo") {
-                r.acts.forEach { a -> ActRow(a) }
+            Box(
+                Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(C.surface).border(1.dp, C.line, RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = "Importar fotos") { adding = true },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Ic.gallery) }
+        }
+    }
+    if (adding) AddSheet(adders) { adding = false }
+    if (confirm) {
+        val n = selected.size
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(if (n == 1) "Excluir 1 documento?" else "Excluir $n documentos?") },
+            text = { Text("Saem do Thoth. PDFs já salvos e as fotos da galeria continuam onde estão.") },
+            confirmButton = { TextButton(onClick = { confirm = false; onDelete(selected); selected = emptySet() }) { Text("Excluir", color = C.warn) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar", color = C.text) } },
+            containerColor = C.raised,
+        )
+    }
+}
+
+// ==================================================================== one document
+
+@Composable
+private fun DocScreen(
+    scan: Scan, store: Store, onUpdate: (Scan) -> Unit, onBack: () -> Unit, onOpenPage: (Int) -> Unit, onCrop: (Int) -> Unit,
+    onAdd: (List<Uri>, Boolean) -> Unit, onDeleteDoc: () -> Unit, onMessage: (String) -> Unit,
+) {
+    val adders = rememberAdders(onAdd, onMessage)
+    var adding by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var lookSheet by remember { mutableStateOf(false) }
+    var pdfSheet by remember { mutableStateOf(false) }
+
+    // order suggested by the ficha numbers (read in the background)
+    var suggestion by remember { mutableStateOf<List<Int>?>(null) }
+    var hidden by remember { mutableStateOf(false) }
+    val orderKey = scan.pages.joinToString("|") { it.key }
+    LaunchedEffect(orderKey) {
+        suggestion = null
+        if (scan.pages.size < 2) return@LaunchedEffect
+        val tags = withContext(Dispatchers.Default) { scan.pages.map { runCatching { Photos.ficha(store, scan, it) }.getOrNull() } }
+        suggestion = Order.suggest(tags)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(Ic.back, "Voltar", onClick = onBack)
+            Column(Modifier.weight(1f).clickable(onClickLabel = "Renomear") { renaming = true }.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                Text(scan.name, color = C.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text((if (scan.pages.size == 1) "1 página" else "${scan.pages.size} páginas") + " · ${scan.look.label}", color = C.dim, fontSize = 12.sp)
             }
+            Box {
+                IconBtn(Ic.more, "Mais opções") { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = C.raised) {
+                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; renaming = true })
+                    DropdownMenuItem(
+                        text = { Text(if (scan.flatten) "Desentortar páginas: ligado" else "Desentortar páginas: desligado") },
+                        onClick = { menu = false; onUpdate(scan.copy(flatten = !scan.flatten)) },
+                    )
+                    DropdownMenuItem(text = { Text("Excluir documento", color = C.warn) }, onClick = { menu = false; deleting = true })
+                }
+            }
+        }
+        val sug = suggestion
+        if (sug != null && !hidden) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.banner).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Ic.order, C.accent)
+                Spacer(Modifier.width(10.dp))
+                Text("As páginas parecem fora de ordem pelos números das fichas.", color = Color(0xFFD6E6F6), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(C.accent).clickable {
+                    onUpdate(scan.copy(pages = sug.map { scan.pages[it] })); onMessage("Páginas arrumadas pela numeração das fichas")
+                }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text("Arrumar", color = C.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.width(2.dp))
+                IconBtn(Ic.close, "Ignorar", tint = C.dim) { hidden = true }
+            }
+        }
+        if (scan.pages.isEmpty()) {
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Sem páginas. Toque em Adicionar.", color = C.dim, fontSize = 14.sp)
+            }
+        } else {
+            PageGrid(scan, store, Modifier.weight(1f), onOpen = onOpenPage, onMove = { from, to ->
+                val l = scan.pages.toMutableList(); val p = l.removeAt(from); l.add(to, p); onUpdate(scan.copy(pages = l))
+            })
+            Text("Segure e arraste para mudar a ordem · toque para abrir", color = C.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolBtn(Ic.plus, "Adicionar", Modifier.weight(1f)) { adding = true }
+            ToolBtn(Ic.crop, "Recortar", Modifier.weight(1f)) { if (scan.pages.isNotEmpty()) onCrop(0) }
+            ToolBtn(Ic.look, "Visual", Modifier.weight(1f)) { if (scan.pages.isNotEmpty()) lookSheet = true }
+            ToolBtn(Ic.pdf, "PDF", Modifier.weight(1f), primary = true) { if (scan.pages.isNotEmpty()) pdfSheet = true }
+        }
+    }
+    if (adding) AddSheet(adders) { adding = false }
+    if (renaming) RenameDialog(scan.name, onDone = { n -> renaming = false; if (!n.isNullOrBlank()) onUpdate(scan.copy(name = n.trim())) })
+    if (deleting) AlertDialog(
+        onDismissRequest = { deleting = false },
+        title = { Text("Excluir este documento?") },
+        text = { Text("Sai do Thoth. PDFs já salvos e as fotos da galeria continuam onde estão.") },
+        confirmButton = { TextButton(onClick = { deleting = false; onDeleteDoc() }) { Text("Excluir", color = C.warn) } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancelar", color = C.text) } },
+        containerColor = C.raised,
+    )
+    if (lookSheet) LookSheet(scan, store, onPick = { onUpdate(scan.copy(look = it)); lookSheet = false }, onDismiss = { lookSheet = false })
+    if (pdfSheet) PdfSheet(scan, store, onLook = { onUpdate(scan.copy(look = it)) }, onDismiss = { pdfSheet = false }, onMessage = onMessage)
+}
+
+/** Grid of pages; hold and drag one to move it. */
+@Composable
+private fun PageGrid(scan: Scan, store: Store, modifier: Modifier, onOpen: (Int) -> Unit, onMove: (Int, Int) -> Unit) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val order = remember(scan.pages) { mutableStateListOf<Page>().apply { addAll(scan.pages) } }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragStart by remember { mutableIntStateOf(-1) }
+    var drag by remember { mutableStateOf(Offset.Zero) }
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+
+    BoxWithConstraints(modifier.fillMaxWidth().onSizeChanged { viewport = it }.verticalScroll(scroll, enabled = dragging == null)) {
+        val gap = with(density) { 12.dp.toPx() }
+        val pad = with(density) { 16.dp.toPx() }
+        val labelH = with(density) { 22.dp.toPx() }
+        val cw = (with(density) { maxWidth.toPx() } - pad * 2 - gap * 2) / 3f
+        val ch = cw * 1.3f
+        val rowH = ch + labelH + gap
+        val rows = (order.size + 2) / 3
+        fun base(i: Int) = Offset(pad + (i % 3) * (cw + gap), gap / 2 + (i / 3) * rowH)
+        Box(Modifier.fillMaxWidth().height(with(density) { (rows * rowH + gap).toDp() })) {
+            order.forEachIndexed { i, p ->
+                val isDrag = p.file == dragging
+                val target = base(i)
+                val anim by animateIntOffsetAsState(IntOffset(target.x.roundToInt(), target.y.roundToInt()), label = "page")
+                val pos = if (isDrag) IntOffset((target.x + drag.x).roundToInt(), (target.y + drag.y).roundToInt()) else anim
+                Column(
+                    Modifier.offset { pos }.width(with(density) { cw.toDp() })
+                        .graphicsLayer { if (isDrag) { scaleX = 1.06f; scaleY = 1.06f; shadowElevation = 16f } }
+                        .pointerInput(p.file) { detectTapGestures(onTap = { onOpen(order.indexOf(p)) }) }
+                        .pointerInput(p.file) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragging = p.file; dragStart = order.indexOf(p); drag = Offset.Zero },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    drag += amount
+                                    val cur = order.indexOf(p)
+                                    val c = base(cur) + drag + Offset(cw / 2, ch / 2)
+                                    val col = ((c.x - pad) / (cw + gap)).toInt().coerceIn(0, 2)
+                                    val row = ((c.y) / rowH).toInt().coerceAtLeast(0)
+                                    val to = (row * 3 + col).coerceIn(0, order.size - 1)
+                                    if (to != cur) {
+                                        val before = base(cur); order.removeAt(cur); order.add(to, p)
+                                        drag += before - base(to)
+                                    }
+                                    // scroll when the page is held near the top or bottom edge
+                                    val yOnScreen = base(order.indexOf(p)).y + drag.y - scroll.value
+                                    if (yOnScreen > viewport.height - ch * 0.8f) scope.launch { val d = scroll.scrollBy(18f); drag += Offset(0f, d) }
+                                    else if (yOnScreen < ch * 0.1f) scope.launch { val d = scroll.scrollBy(-18f); drag += Offset(0f, d) }
+                                },
+                                onDragEnd = {
+                                    val end = order.indexOf(p); val from = dragStart
+                                    dragging = null; drag = Offset.Zero
+                                    if (from >= 0 && end != from) onMove(from, end)
+                                },
+                                onDragCancel = { dragging = null; drag = Offset.Zero; order.clear(); order.addAll(scan.pages) },
+                            )
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PageImage(
+                        store, scan, p, Photos.THUMB,
+                        Modifier.fillMaxWidth().height(with(density) { ch.toDp() }).clip(RoundedCornerShape(8.dp)).background(C.surface)
+                            .border(2.dp, if (isDrag) C.accent else Color.Transparent, RoundedCornerShape(8.dp)),
+                        scale = ContentScale.Crop,
+                    )
+                    Text("${i + 1}", color = C.dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RenameDialog(name: String, onDone: (String?) -> Unit) {
+    var text by remember { mutableStateOf(name) }
+    AlertDialog(
+        onDismissRequest = { onDone(null) },
+        title = { Text("Nome do documento") },
+        text = {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.accent, cursorColor = C.accent),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onDone(text) }) { Text("Salvar", color = C.accent) } },
+        dismissButton = { TextButton(onClick = { onDone(null) }) { Text("Cancelar", color = C.text) } },
+        containerColor = C.raised,
+    )
+}
+
+// ==================================================================== look and PDF
+
+@Composable
+private fun LookChoices(scan: Scan, store: Store, chosen: Look, onPick: (Look) -> Unit) {
+    val first = scan.pages.first()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Look.entries.forEach { l ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(C.bg)
+                    .border(2.dp, if (l == chosen) C.accent else C.line, RoundedCornerShape(12.dp)).clickable { onPick(l) }.padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PageImage(store, scan, first, 420, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)), scale = ContentScale.Crop, look = l)
+                Text(l.label, color = C.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookSheet(scan: Scan, store: Store, onPick: (Look) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = C.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Visual das páginas", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            LookChoices(scan, store, scan.look, onPick)
             Text(
-                "Leitura automática para ajudar, feita no celular. Confira com a matrícula: não substitui certidão nem a análise de um profissional.",
-                color = C.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp),
+                "\"Recuperar tinta\" deixa legível o que está apagado e tira as manchas amarelas, sem branquear o papel a ponto de sumir com a tinta fraca. Vale para todas as páginas.",
+                color = C.dim, fontSize = 12.sp, lineHeight = 17.sp,
             )
         }
     }
 }
 
 @Composable
-private fun Card(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(C.surface).padding(14.dp)) {
-        Text(title, color = C.dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
-        content()
-    }
-}
-
-@Composable
-private fun AreaRow(label: String, value: String, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = if (strong) C.accent else C.text, fontSize = 14.sp, fontWeight = if (strong) FontWeight.Medium else FontWeight.Normal)
-    }
-}
-
-@Composable
-private fun ActRow(a: Analyze.Act) {
-    var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp)) {
-        Row {
-            Text(a.label, color = if (a.canceled) C.dim else C.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(64.dp))
-            Column(Modifier.weight(1f)) {
-                Text(a.summary, color = if (a.canceled) C.dim else C.text, fontSize = 13.sp)
-                a.date?.let { Text(it, color = C.dim, fontSize = 12.sp) }
-                a.notes.forEach { Text(it, color = C.warn, fontSize = 12.sp) }
-                if (open) Text(a.text, color = C.dim, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 4.dp))
-                else Text("ver trecho", color = C.dim, fontSize = 11.sp)
+private fun PdfSheet(scan: Scan, store: Store, onLook: (Look) -> Unit, onDismiss: () -> Unit, onMessage: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var look by remember { mutableStateOf(scan.look) }
+    var size by remember { mutableStateOf(Photos.Size.NORMAL) }
+    var progress by remember { mutableStateOf<String?>(null) }
+    fun go(share: Boolean) {
+        if (progress != null) return
+        if (look != scan.look) onLook(look)
+        val s = scan.copy(look = look)
+        progress = "Preparando…"
+        scope.launch {
+            try {
+                val uri = withContext(Dispatchers.Default) {
+                    Photos.exportPdf(ctx, store, s, look, size) { n -> scope.launch { progress = "Página $n de ${s.pages.size}…" } }
+                }
+                progress = null; onDismiss()
+                if (share) {
+                    val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    ctx.startActivity(Intent.createChooser(send, "Enviar PDF"))
+                } else {
+                    onMessage("Salvo em Downloads/Thoth")
+                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                    catch (e: ActivityNotFoundException) { }
+                }
+            } catch (e: Throwable) {
+                progress = null; onMessage("Não consegui gerar o PDF: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }
-}
-
-/** Colors by how sure the reader was: 0 illegible, 1 unsure, 2 fairly sure (3 = sure, normal text). */
-private val SURE = listOf(Color(0xFFF07A7A), Color(0xFFF0A86E), Color(0xFFE6D58A))
-private val SURE_BG = listOf(Color(0x33F07A7A), Color(0x1FF0A86E), Color.Transparent)
-
-@Composable
-private fun Legend(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(color))
-        Spacer(Modifier.width(5.dp))
-        Text(label, color = C.dim, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun RenameDialog(name: String, onDone: (String) -> Unit, onDelete: () -> Unit) {
-    var text by remember { mutableStateOf(name) }
-    var sure by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = { onDone(name) },
-        title = { Text(if (sure) "Excluir esta matrícula?" else "Nome") },
-        text = {
-            if (sure) Text("As páginas saem do Thoth. Fotos da galeria e PDFs já gerados não são apagados.")
-            else Column {
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it }, singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.accent, cursorColor = C.accent),
-                )
-                Text("Excluir esta matrícula", color = C.warn, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp).clickable { sure = true })
+    ModalBottomSheet(onDismissRequest = { if (progress == null) onDismiss() }, containerColor = C.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Gerar PDF", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Visual das páginas", color = C.dim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                LookChoices(scan, store, look) { look = it }
             }
-        },
-        confirmButton = {
-            if (sure) TextButton(onClick = onDelete) { Text("Excluir", color = C.warn) }
-            else TextButton(onClick = { onDone(text) }) { Text("Salvar", color = C.accent) }
-        },
-        dismissButton = { TextButton(onClick = { if (sure) sure = false else onDone(name) }) { Text("Cancelar", color = C.text) } },
-        containerColor = C.surface,
-    )
-}
-
-// ---------------------------------------------------------------- small pieces
-
-@Composable
-private fun BigButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (primary) C.accent else C.surface)
-            .then(if (primary) Modifier else Modifier.border(1.dp, C.line, RoundedCornerShape(14.dp)))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (primary) C.onAccent else C.text, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
-}
-
-@Composable
-private fun Pill(label: String, selected: Boolean = false, onClick: (() -> Unit)? = null) {
-    Box(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(if (selected) C.accent else C.surface)
-            .then(if (selected) Modifier else Modifier.border(1.dp, C.line, RoundedCornerShape(50)))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) { Text(label, color = if (selected) C.onAccent else C.text, fontSize = 14.sp) }
-}
-
-@Composable
-private fun Knob(label: String, value: Float, range: ClosedFloatingPointRange<Float>, auto: Boolean = false, onChange: (Float) -> Unit) {
-    val pct = ((value - range.start) / (range.endInclusive - range.start) * 100).toInt()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(if (auto && pct == 50) "automático" else "$pct%", color = C.dim, fontSize = 13.sp)
-    }
-    Slider(
-        value = value, onValueChange = { v -> onChange(if (auto && kotlin.math.abs(v - 0.5f) < 0.03f) 0.5f else v) },
-        valueRange = range,
-        colors = SliderDefaults.colors(thumbColor = C.accent, activeTrackColor = C.accent, inactiveTrackColor = C.line),
-        modifier = Modifier.height(34.dp),
-    )
-}
-
-@Composable
-private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.accent, checkedThumbColor = C.onAccent))
-    }
-}
-
-@Composable
-private fun Channels(value: Channel, used: Int?, onChange: (Channel) -> Unit) {
-    val names = listOf("vermelho", "verde", "azul", "mais escuro")
-    Text(
-        "Canal" + if (value == Channel.AUTO && used != null) " (usando o ${names[used]})" else "",
-        color = C.text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-    )
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Channel.entries.forEach { c -> Pill(c.label, selected = c == value, onClick = { onChange(c) }) }
-    }
-    Spacer(Modifier.height(8.dp))
-}
-
-@Composable
-private fun Grid(img: Img, settings: Map<Method, Settings>, onPick: (Method) -> Unit, onBack: () -> Unit) {
-    var thumbs by remember { mutableStateOf<Map<Method, Bitmap>>(emptyMap()) }
-    LaunchedEffect(img) {
-        val small = withContext(Dispatchers.Default) { Photos.toImg(Photos.scaled(Photos.toBitmap(img), 560)) }
-        for (m in Method.entries) {
-            val b = withContext(Dispatchers.Default) { Photos.toBitmap(Ink.process(small, m, settings[m] ?: Settings.defaultFor(m)).img) }
-            thumbs = thumbs + (m to b)
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("‹ Voltar", onClick = onBack)
-            Spacer(Modifier.width(12.dp))
-            Text("Toque para escolher", color = C.dim, fontSize = 13.sp)
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2), modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(Method.entries.toList()) { m ->
-                Column(Modifier.clip(RoundedCornerShape(10.dp)).background(C.surface).clickable { onPick(m) }.padding(6.dp)) {
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(img.w.toFloat() / img.h).clip(RoundedCornerShape(6.dp)).background(C.bg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val b = thumbs[m]
-                        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                        else CircularProgressIndicator(color = C.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Tamanho do arquivo", color = C.dim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Photos.Size.entries.forEach { s ->
+                        val per = if (s == Photos.Size.NORMAL) 0.4f else 0.9f
+                        Column(
+                            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(12.dp)).background(C.bg)
+                                .border(2.dp, if (s == size) C.accent else C.line, RoundedCornerShape(12.dp)).clickable { size = s },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(s.label, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("cerca de ${maxOf(1, (scan.pages.size * per).roundToInt())} MB", color = C.dim, fontSize = 11.sp)
+                        }
                     }
-                    Text(m.label, color = C.text, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, start = 2.dp))
+                }
+            }
+            val p = progress
+            if (p != null) Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = C.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp)); Text(p, color = C.text, fontSize = 14.sp)
+            } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, C.line, RoundedCornerShape(14.dp)).clickable { go(false) }, contentAlignment = Alignment.Center) {
+                    Text("Salvar", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(Modifier.weight(1.4f).height(54.dp).clip(RoundedCornerShape(14.dp)).background(C.accent).clickable { go(true) }, contentAlignment = Alignment.Center) {
+                    Text("Compartilhar", color = C.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
+}
+
+// ==================================================================== one page, full screen
+
+@Composable
+private fun ViewScreen(scan: Scan, store: Store, start: Int, onUpdate: (Scan) -> Unit, onBack: () -> Unit, onCrop: (Int) -> Unit) {
+    val pager = rememberPagerState(initialPage = start) { scan.pages.size }
+    var holdOriginal by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    val cur = pager.currentPage.coerceIn(0, scan.pages.size - 1)
+    Column(Modifier.fillMaxSize().background(Color(0xFF0B0C0D))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(Ic.back, "Voltar", onClick = onBack)
+            Text("Página ${cur + 1} de ${scan.pages.size}", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            Spacer(Modifier.width(44.dp))
+        }
+        HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { i ->
+            val p = scan.pages[i]
+            var scale by remember { mutableFloatStateOf(1f) }
+            var offset by remember { mutableStateOf(Offset.Zero) }
+            Box(
+                Modifier.fillMaxSize().clipToBounds()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 6f); offset = if (scale == 1f) Offset.Zero else offset + pan
+                        }
+                    }
+                    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f }) },
+            ) {
+                Box(Modifier.fillMaxSize().padding(12.dp).graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }) {
+                    PageImage(store, scan, p, Photos.PREVIEW, Modifier.fillMaxSize(), look = if (holdOriginal && i == cur) Look.ORIGINAL else scan.look)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(if (holdOriginal) C.accent else C.surface)
+                    .pointerInput(Unit) { detectTapGestures(onPress = { holdOriginal = true; tryAwaitRelease(); holdOriginal = false }) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text("Segure para ver sem o visual", color = if (holdOriginal) C.onAccent else C.text, fontSize = 13.sp) }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolBtn(Ic.crop, "Recortar", Modifier.weight(1f)) { onCrop(cur) }
+            ToolBtn(Ic.rotate, "Girar", Modifier.weight(1f)) {
+                val l = scan.pages.toMutableList(); val p = l[cur]
+                l[cur] = p.copy(rotation = (p.rotation + 90) % 360, crop = p.crop?.let { rotateQuad(it) }); onUpdate(scan.copy(pages = l))
+            }
+            ToolBtn(Ic.trash, "Excluir", Modifier.weight(1f), tint = C.warn) { confirm = true }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Excluir a página ${cur + 1}?") },
+        text = { Text("Sai só deste documento. A foto da galeria e PDFs já salvos continuam.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                val l = scan.pages.toMutableList(); l.removeAt(cur); onUpdate(scan.copy(pages = l))
+                if (l.isEmpty()) onBack()
+            }) { Text("Excluir", color = C.warn) }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar", color = C.text) } },
+        containerColor = C.raised,
+    )
+}
+
+/** The crop follows the photo when it turns 90° clockwise. */
+private fun rotateQuad(q: Quad): Quad {
+    // point (x, y) → (1 - y, x); corners shift so top-left stays first
+    val pts = (0..3).map { i -> (1f - q.y(i)) to q.x(i) }
+    val order = listOf(3, 0, 1, 2)
+    return Quad(order.flatMap { listOf(pts[it].first, pts[it].second) })
+}
+
+// ==================================================================== crop
+
+@Composable
+private fun CropScreen(scan: Scan, store: Store, index: Int, onUpdate: (Scan) -> Unit, onIndex: (Int) -> Unit, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val page = scan.pages[index]
+    val photo by produceState<Bitmap?>(null, page.file, page.rotation) {
+        value = withContext(Dispatchers.IO) { runCatching { Photos.load(store.pageFile(scan, page), page.rotation, 1400) }.getOrNull() }
+    }
+    var quad by remember(page.file, page.rotation) { mutableStateOf(page.crop ?: Quad.FULL) }
+    var finding by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+
+    fun save(next: (() -> Unit)? = null) {
+        val l = scan.pages.toMutableList()
+        l[index] = page.copy(crop = if (Detect.isWhole(quad)) null else quad)
+        onUpdate(scan.copy(pages = l)); next?.invoke()
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF0B0C0D))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(Ic.close, "Cancelar", onClick = onDone)
+            IconBtn(Ic.left, "Página anterior", tint = if (index > 0) C.text else C.line) { if (index > 0) save { onIndex(index - 1) } }
+            Text("Página ${index + 1} de ${scan.pages.size}", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            IconBtn(Ic.right, "Próxima página", tint = if (index < scan.pages.size - 1) C.text else C.line) { if (index < scan.pages.size - 1) save { onIndex(index + 1) } }
+            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(C.accent).clickable { save(onDone) }.padding(horizontal = 16.dp, vertical = 9.dp)) {
+                Text("Pronto", color = C.onAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(14.dp).onSizeChanged { box = it }, contentAlignment = Alignment.Center) {
+            val b = photo
+            if (b == null) CircularProgressIndicator(color = C.accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            else {
+                // where the photo sits inside the box (fitted)
+                val s = minOf(box.width / b.width.toFloat(), box.height / b.height.toFloat())
+                val iw = b.width * s; val ih = b.height * s
+                val ox = (box.width - iw) / 2; val oy = (box.height - ih) / 2
+                Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                var dragIdx by remember { mutableIntStateOf(-1) }
+                androidx.compose.foundation.Canvas(
+                    Modifier.fillMaxSize().pointerInput(b, box) {
+                        detectDragGestures(
+                            onDragStart = { pt ->
+                                dragIdx = (0..3).minByOrNull { i -> hypot(pt.x - (ox + quad.x(i) * iw), pt.y - (oy + quad.y(i) * ih)) }
+                                    ?.takeIf { i -> hypot(pt.x - (ox + quad.x(i) * iw), pt.y - (oy + quad.y(i) * ih)) < 140f } ?: -1
+                            },
+                            onDrag = { change, amount ->
+                                if (dragIdx >= 0) {
+                                    change.consume()
+                                    val l = quad.pts.toMutableList()
+                                    l[dragIdx * 2] = (l[dragIdx * 2] + amount.x / iw).coerceIn(0f, 1f)
+                                    l[dragIdx * 2 + 1] = (l[dragIdx * 2 + 1] + amount.y / ih).coerceIn(0f, 1f)
+                                    val nq = Quad(l); if (Detect.convex(nq)) quad = nq
+                                }
+                            },
+                            onDragEnd = { dragIdx = -1 },
+                        )
+                    },
+                ) {
+                    val pts = (0..3).map { Offset(ox + quad.x(it) * iw, oy + quad.y(it) * ih) }
+                    val path = Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1..3) lineTo(pts[i].x, pts[i].y); close() }
+                    drawPath(path, Color(0x2286B7E8))
+                    drawPath(path, C.accent, style = Stroke(width = 5f))
+                    pts.forEachIndexed { i, pt ->
+                        drawCircle(Color(0xFF121315), radius = 30f, center = pt)
+                        drawCircle(C.accent, radius = 30f, center = pt, style = Stroke(width = 7f))
+                        if (i == dragIdx) drawCircle(C.accent.copy(alpha = 0.35f), radius = 60f, center = pt)
+                    }
+                }
+            }
+            if (finding) Box(Modifier.align(Alignment.TopCenter).clip(RoundedCornerShape(10.dp)).background(C.raised).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Text("Procurando a folha…", color = C.text, fontSize = 13.sp)
+            }
+        }
+        Text("Arraste as bolinhas até os cantos da folha. A página sai reta e sem a mesa em volta.", color = C.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolBtn(Ic.auto, "Automático", Modifier.weight(1f)) {
+                finding = true
+                scope.launch {
+                    val q = withContext(Dispatchers.Default) { Photos.findPage(store, scan, page) }
+                    finding = false
+                    if (q != null) quad = q
+                }
+            }
+            ToolBtn(Ic.full, "Página toda", Modifier.weight(1f)) { quad = Quad.FULL }
+            ToolBtn(Ic.rotate, "Girar", Modifier.weight(1f)) {
+                val l = scan.pages.toMutableList()
+                l[index] = page.copy(rotation = (page.rotation + 90) % 360, crop = (if (Detect.isWhole(quad)) null else quad)?.let { rotateQuad(it) })
+                onUpdate(scan.copy(pages = l))
+            }
+            ToolBtn(Ic.trash, "Excluir", Modifier.weight(1f), tint = C.warn) { confirm = true }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Excluir a página ${index + 1}?") },
+        text = { Text("Sai só deste documento. A foto da galeria e PDFs já salvos continuam.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                val l = scan.pages.toMutableList(); l.removeAt(index); onUpdate(scan.copy(pages = l))
+                if (l.isEmpty()) onDone() else onIndex(index.coerceAtMost(l.size - 1))
+            }) { Text("Excluir", color = C.warn) }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar", color = C.text) } },
+        containerColor = C.raised,
+    )
 }

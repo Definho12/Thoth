@@ -2,29 +2,33 @@ package com.guilherme.thoth
 
 import android.content.Context
 import android.net.Uri
-import com.guilherme.thoth.core.Channel
-import com.guilherme.thoth.core.Method
-import com.guilherme.thoth.core.Settings
+import com.guilherme.thoth.core.Quad
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-data class Page(val file: String, val rotation: Int = 0)
+/** How the pages look in the document and in the PDF. */
+enum class Look(val label: String) { TINTA("Recuperar tinta"), ORIGINAL("Original"), PB("Preto e branco") }
+
+/** crop = the page's corners in the photo (null = use the whole photo). */
+data class Page(val file: String, val rotation: Int = 0, val crop: Quad? = null) {
+    /** Changes whenever what the page shows changes (used to name saved measurements). */
+    val key get() = "${file}_${rotation}_${crop?.pts?.joinToString(",") { "%.3f".format(java.util.Locale.US, it) }.hashCode()}"
+}
 
 data class Scan(
     val id: String,
     val name: String,
     val created: Long,
     val pages: List<Page>,
-    val method: Method = Method.FUNDO,
-    val settings: Settings = Settings.defaultFor(Method.FUNDO),
+    val look: Look = Look.TINTA,
     val flatten: Boolean = true,
 )
 
 /**
- * Scans live inside the app (files/scans/<id>/). Each page is the app's own copy of the photo,
- * so the user's gallery is never changed. PDFs are exported to Downloads/Thoth and never deleted by the app.
+ * Documents live inside the app (files/scans/<id>/). Each page is the app's own copy of the photo,
+ * so the user's gallery is never changed. PDFs are saved in Downloads/Thoth and never deleted by the app.
  */
 class Store(private val ctx: Context) {
     private val root = File(ctx.filesDir, "scans").apply { mkdirs() }
@@ -48,43 +52,37 @@ class Store(private val ctx: Context) {
         dir(s.id).mkdirs(); save(s); return s
     }
 
-    /** Copies pictures into the scan as new pages. */
-    fun addPages(s: Scan, uris: List<Uri>): Scan {
-        val added = uris.mapNotNull { uri ->
-            val name = "p_" + UUID.randomUUID().toString().take(8) + ".jpg"
-            runCatching {
-                ctx.contentResolver.openInputStream(uri)!!.use { inp -> File(dir(s.id), name).outputStream().use { inp.copyTo(it) } }
-                Page(name)
-            }.getOrNull()
+    /** Copies pictures into the document as new pages (the user's originals are only read). */
+    fun copyIn(s: Scan, uris: List<Uri>): List<Page> = uris.mapNotNull { uri ->
+        val name = "p_" + UUID.randomUUID().toString().take(8) + ".jpg"
+        runCatching {
+            ctx.contentResolver.openInputStream(uri)!!.use { inp -> File(dir(s.id), name).outputStream().use { inp.copyTo(it) } }
+            Page(name)
+        }.getOrNull()
+    }
+
+    /** Removes pages from the document (only the app's own copies). */
+    fun dropFiles(s: Scan, pages: List<Page>) {
+        for (p in pages) {
+            File(dir(s.id), p.file).delete()
+            dir(s.id).listFiles()?.filter { it.name.contains(p.file) && it.name != p.file }?.forEach { it.delete() }
         }
-        return s.copy(pages = s.pages + added).also { save(it) }
     }
 
-    fun addExample(s: Scan): Scan {
-        val name = "p_exemplo_" + UUID.randomUUID().toString().take(4) + ".jpg"
-        ctx.resources.openRawResource(R.drawable.exemplo).use { inp -> File(dir(s.id), name).outputStream().use { inp.copyTo(it) } }
-        return s.copy(pages = s.pages + Page(name)).also { save(it) }
-    }
-
-    /** Removes a page from the scan (only the app's own copy). */
-    fun removePage(s: Scan, index: Int): Scan {
-        val p = s.pages[index]
-        File(dir(s.id), p.file).delete()
-        return s.copy(pages = s.pages.toMutableList().apply { removeAt(index) }).also { save(it) }
-    }
-
-    /** Deletes the whole scan (only the app's own copies; exported PDFs stay). */
-    fun delete(s: Scan) { dir(s.id).deleteRecursively() }
+    /** Deletes whole documents (only the app's own copies; saved PDFs stay). */
+    fun delete(ids: Collection<String>) { ids.forEach { dir(it).deleteRecursively() } }
 
     fun save(s: Scan) {
         val o = JSONObject()
-            .put("id", s.id).put("name", s.name).put("created", s.created).put("method", s.method.name).put("flatten", s.flatten)
-            .put("pages", JSONArray().apply { s.pages.forEach { put(JSONObject().put("file", it.file).put("rot", it.rotation)) } })
-            .put("settings", JSONObject()
-                .put("bgSize", s.settings.bgSize.toDouble()).put("clip", s.settings.clip.toDouble())
-                .put("channel", s.settings.channel.name).put("stretch", s.settings.stretch.toDouble())
-                .put("ink", s.settings.ink.toDouble()).put("clean", s.settings.clean.toDouble())
-                .put("color", s.settings.color).put("shadowFirst", s.settings.shadowFirst))
+            .put("id", s.id).put("name", s.name).put("created", s.created)
+            .put("look", s.look.name).put("flatten", s.flatten)
+            .put("pages", JSONArray().apply {
+                s.pages.forEach { p ->
+                    val po = JSONObject().put("file", p.file).put("rot", p.rotation)
+                    p.crop?.let { c -> po.put("crop", JSONArray(c.pts.map { it.toDouble() })) }
+                    put(po)
+                }
+            })
         val f = File(dir(s.id), "scan.json"); val tmp = File(dir(s.id), "scan.json.tmp")
         tmp.writeText(o.toString()); tmp.renameTo(f)
     }
@@ -92,23 +90,18 @@ class Store(private val ctx: Context) {
     private fun read(f: File): Scan {
         val o = JSONObject(f.readText())
         val pa = o.getJSONArray("pages")
-        val st = o.optJSONObject("settings")
-        val method = runCatching { Method.valueOf(o.getString("method")) }.getOrDefault(Method.FUNDO)
-        val d = Settings.defaultFor(method)
-        val settings = if (st == null) d else Settings(
-            bgSize = st.optDouble("bgSize", d.bgSize.toDouble()).toFloat(),
-            clip = st.optDouble("clip", d.clip.toDouble()).toFloat(),
-            channel = runCatching { Channel.valueOf(st.getString("channel")) }.getOrDefault(d.channel),
-            stretch = st.optDouble("stretch", d.stretch.toDouble()).toFloat(),
-            ink = st.optDouble("ink", d.ink.toDouble()).toFloat(),
-            clean = st.optDouble("clean", d.clean.toDouble()).toFloat(),
-            color = st.optBoolean("color", d.color),
-            shadowFirst = st.optBoolean("shadowFirst", d.shadowFirst),
-        )
+        // documents from versions before 1.0 kept a "method"
+        val look = runCatching { Look.valueOf(o.getString("look")) }.getOrElse {
+            when (o.optString("method")) { "ORIGINAL" -> Look.ORIGINAL; "COMBINADO", "CANAL" -> Look.PB; else -> Look.TINTA }
+        }
         return Scan(
             o.getString("id"), o.getString("name"), o.getLong("created"),
-            List(pa.length()) { val p = pa.getJSONObject(it); Page(p.getString("file"), p.optInt("rot", 0)) },
-            method, settings, o.optBoolean("flatten", true),
+            List(pa.length()) {
+                val p = pa.getJSONObject(it)
+                val c = p.optJSONArray("crop")
+                Page(p.getString("file"), p.optInt("rot", 0), c?.let { a -> Quad(List(8) { i -> a.getDouble(i).toFloat() }) })
+            },
+            look, o.optBoolean("flatten", true),
         )
     }
 }
