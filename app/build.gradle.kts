@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "com.guilherme.thoth"
         minSdk = 29; targetSdk = 35
-        versionCode = 8; versionName = "1.0.1"
+        versionCode = 9; versionName = "1.0.2"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     signingConfigs {
